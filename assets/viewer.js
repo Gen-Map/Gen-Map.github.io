@@ -55,7 +55,11 @@
         pitch: Math.asin(Math.max(-1, Math.min(1, dot(d, this.up) / dist))) };
       this.reset();
     }
-    reset() { Object.assign(this, JSON.parse(JSON.stringify(this.home))); this.swingBase = null; this.changed(); }
+    /* back to the start view; also restarts an automatic swing (swing()) that the reader stopped */
+    reset() {
+      Object.assign(this, JSON.parse(JSON.stringify(this.home)));
+      this.swingBase = null; this.swingT = 0; this.lastUser = -1e9; this.changed();
+    }
     eye() {
       const cp = Math.cos(this.pitch), h = add(mul(this.e1, cp * Math.cos(this.yaw)), mul(this.e2, cp * Math.sin(this.yaw)));
       return add(this.target, mul(add(h, mul(this.up, Math.sin(this.pitch))), this.dist));
@@ -74,20 +78,21 @@
     changed() { this.listeners.forEach((f) => f()); }
   }
 
-  /* Swing an orbit back and forth around its current yaw (a looping turntable), while its canvas is on
-     screen and nobody has touched it for `resume` ms. */
-  function swing(orbit, canvas, amp = 0.35, period = 9000, resume = 4000) {
-    let visible = true, phase = 0, last = null;
+  /* Swing an orbit back and forth around its start yaw (a looping turntable, as the page's gallery: about
+     20 deg each way, 12 s per period, at most 30 frames per second) while its canvas is on screen. Dragging,
+     panning or zooming stops it; reset() (double-click, a Reset button, a new scene) starts it again. */
+  function swing(orbit, canvas, amp = 0.36, period = 12000) {
+    let visible = true, last = null;
     if (window.IntersectionObserver) new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(canvas);
     const tick = (now) => {
-      const dt = last === null ? 0 : Math.min(now - last, 100); last = now;
-      if (visible && orbit.home && now - orbit.lastUser > resume && !document.hidden) {
-        if (orbit.swingBase === null || orbit.swingBase === undefined) orbit.swingBase = orbit.yaw - amp * Math.sin(phase);
-        phase += dt / period * 2 * Math.PI;
-        orbit.yaw = orbit.swingBase + amp * Math.sin(phase);
-        orbit.changed();
-      }
       requestAnimationFrame(tick);
+      if (last !== null && now - last < 33) return;
+      const dt = last === null ? 0 : Math.min(now - last, 100); last = now;
+      if (!visible || !orbit.home || orbit.lastUser >= 0 || document.hidden) return;
+      if (orbit.swingBase == null) orbit.swingBase = orbit.yaw - amp * Math.sin(orbit.swingT || 0);
+      orbit.swingT = (orbit.swingT || 0) + dt / period * 2 * Math.PI;
+      orbit.yaw = orbit.swingBase + amp * Math.sin(orbit.swingT);
+      orbit.changed();
     };
     requestAnimationFrame(tick);
   }
@@ -106,11 +111,13 @@
     return s;
   }
 
+  /* opts.shared: an off-screen viewer that draws for other canvases (renderTo); no input, no automatic redraws,
+     no buffer eviction (every gallery scene keeps its buffers) */
   class PointViewer {
     constructor(canvas, orbit, opts = {}) {
       this.canvas = canvas; this.orbit = orbit; this.bg = opts.bg || [1, 1, 1]; this.fov = opts.fov || 50;
-      this.ptSize = opts.ptSize || 2.5;
-      const gl = canvas.getContext("webgl", { antialias: true, alpha: false });
+      this.ptSize = opts.ptSize || 2.5; this.shared = !!opts.shared;
+      const gl = canvas.getContext("webgl", { antialias: true, alpha: false, preserveDrawingBuffer: this.shared });
       this.gl = gl;
       if (!gl) { canvas.insertAdjacentHTML("afterend", "<p class='note'>WebGL is not available in this browser.</p>"); return; }
       this.u32 = !!gl.getExtension("OES_element_index_uint");
@@ -122,11 +129,26 @@
         clip: gl.getUniformLocation(p, "uClip"), clipOn: gl.getUniformLocation(p, "uClipOn") };
       this.clip = null;      // [nx, ny, nz, d] or null
       this.layers = [];
+      if (this.shared) return;
       orbit.listeners.add(() => this.request());
       this.bind();
       new ResizeObserver(() => this.request()).observe(canvas);
     }
-    request() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.draw(); }); }
+    request() { if (!this.shared && !this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.draw(); }); }
+    /* shared viewer: draw a scene ({orbit, layers, fov, clip}; layers prepared by prepare()) into a 2D canvas */
+    renderTo(target, scene) {
+      if (!this.gl) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(target.clientWidth * dpr), h = Math.round(target.clientHeight * dpr);
+      if (!w || !h) return;
+      if (target.width !== w || target.height !== h) { target.width = w; target.height = h; }
+      Object.assign(this, { orbit: scene.orbit, layers: scene.layers, fov: scene.fov, clip: scene.clip || null });
+      this.draw(w, h);
+      const ctx = target.getContext("2d");
+      ctx.drawImage(this.canvas, 0, 0, w, h, 0, 0, w, h);
+    }
+    /* buffers for a layer list without making it current (shared viewer) */
+    prepare(layers) { const keep = this.layers; this.setLayers(layers); const out = this.layers; this.layers = keep; return out; }
     buffer(data, target) { const gl = this.gl, b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; }
     /* layers: [{pos: Float32Array, col: Float32Array (0..1), idx: Uint32Array (triangles; else points),
        pts: Uint32Array (vertices drawn as points besides the triangles), mode: "lines", tint: [r,g,b,a]}].
@@ -145,13 +167,13 @@
           qb: l.pts && l.pts.length ? buf(this.u32 ? l.pts : new Uint16Array(l.pts), gl.ELEMENT_ARRAY_BUFFER) : null,
           nq: l.pts ? l.pts.length : 0, n: l.pos.length / 3 };
       });
-      for (const [a, b] of this.cache) if (!used.has(a) && this.cache.size > 40) { gl.deleteBuffer(b); this.cache.delete(a); }
+      if (!this.shared) for (const [a, b] of this.cache) if (!used.has(a) && this.cache.size > 40) { gl.deleteBuffer(b); this.cache.delete(a); }
       this.request();
     }
-    draw() {
-      const gl = this.gl; if (!gl || !this.orbit.home) return;
+    draw(W, H) {
+      const gl = this.gl; if (!gl || !this.orbit || !this.orbit.home) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2), c = this.canvas;
-      const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr);
+      const w = W || Math.round(c.clientWidth * dpr), h = H || Math.round(c.clientHeight * dpr);
       if (!w || !h) return;
       if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       gl.viewport(0, 0, w, h);
@@ -254,29 +276,11 @@
     const T = P && g.gq ? triangles(G, g.gq, P.ok) : {};
     return { G, q, rgb, pos: P && P.pos, ok: P && P.ok, idx: T.idx, pts: T.pts, raw };
   }
-  const etone = (e) => Math.log1p(e / 0.02) / Math.log1p(0.3 / 0.02);   // the paper's error colour scale
-  const NOGT = 0.84;                                                      // error colour where the GT has no point
-  /* method record {b64, quad[, flag]} on a decoded grid -> {pos, rgb, err, idx, pts[, hl]}; P: decoded
-     positions {pos, ok} instead of rec.b64 */
+  /* method record {b64, quad} on a decoded grid -> {pos, ok, rgb, idx, pts}; P0: decoded positions {pos, ok}
+     instead of rec.b64 */
   function decodeMesh(rec, grid, P0) {
-    const n = grid.G.n, P = P0 || positions(rec.b64, n, grid.q), T = triangles(grid.G, rec.quad, P.ok);
-    const err = new Float32Array(n * 3);
-    const flag = rec.flag ? new Uint8Array(b64(rec.flag)) : null, hl = flag ? new Float32Array(n * 3) : null;
-    for (let i = 0; i < n; i++) {
-      if (!P.ok[i]) continue;
-      if (grid.ok && grid.ok[i]) {
-        let e2 = 0, g2 = 0;
-        for (let c = 0; c < 3; c++) { const p = P.pos[i * 3 + c], g = grid.pos[i * 3 + c]; e2 += (p - g) * (p - g); g2 += g * g; }
-        const t = Math.max(0, Math.min(255, Math.round(etone(Math.sqrt(e2 / Math.max(g2, 1e-12))) * 255)));
-        for (let c = 0; c < 3; c++) err[i * 3 + c] = MAGMA_LUT[t * 3 + c] / 255;
-      } else for (let c = 0; c < 3; c++) err[i * 3 + c] = NOGT;
-      if (flag) {   // smeared-edge vertices in magenta, the rest in a light, desaturated image colour
-        const r = grid.rgb, lum = (r[i * 3] + r[i * 3 + 1] + r[i * 3 + 2]) / 3;
-        if (flag[i]) { hl[i * 3] = 0.85; hl[i * 3 + 1] = 0.0; hl[i * 3 + 2] = 0.85; }
-        else for (let c = 0; c < 3; c++) hl[i * 3 + c] = 0.55 + 0.4 * (0.5 * lum + 0.5 * r[i * 3 + c]);
-      }
-    }
-    return { pos: P.pos, ok: P.ok, rgb: grid.rgb, err, idx: T.idx, pts: T.pts, hl };
+    const P = P0 || positions(rec.b64, grid.G.n, grid.q), T = triangles(grid.G, rec.quad, P.ok);
+    return { pos: P.pos, ok: P.ok, rgb: grid.rgb, idx: T.idx, pts: T.pts };
   }
   /* one step of a generative trajectory (build_gen4.py): per vertex the log-quantised camera z (uint16 over
      zq = [lo, hi], 0 = none), per view the rays as an affine map of the pixel centre (x/z = a0 u + a1 v + a2,
@@ -339,5 +343,5 @@
     return { pos: new Float32Array(pos), col: new Float32Array(col), idx: new Uint32Array(idx) };
   }
 
-  window.GM = { OrbitState, PointViewer, swing, decodeGrid, decodeMesh, decodeDepthMesh, frustums, imagePlanes, MAGMA_LUT, etone };
+  window.GM = { OrbitState, PointViewer, swing, decodeGrid, decodeMesh, decodeDepthMesh, frustums, imagePlanes, MAGMA_LUT };
 })();

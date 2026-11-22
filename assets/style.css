@@ -48,16 +48,26 @@ a:hover { text-decoration: underline; }
   border-left: 3px solid var(--ours); padding: 4px 0 4px 18px; }
 .tldr b { color: var(--ink); }
 
-/* ---------- teaser: looping reconstructions + scaling curves ---------- */
+/* ---------- teaser: carousel of reconstructions (as the NeRF project page; not interactive) + scaling curves ---------- */
 .teaser { margin: 34px 0 0; }
-.loops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.loop { margin: 0; position: relative; border-radius: var(--radius); overflow: hidden; background: #fff; }
-.loop canvas { width: 100%; aspect-ratio: 4 / 3; display: block; cursor: grab; touch-action: none; }
-.loop canvas:active { cursor: grabbing; }
-.loop .loading { inset: 0; }
-.loop .thumbs { position: absolute; left: 6px; bottom: 6px; display: grid; grid-template-columns: repeat(2, 64px); gap: 4px; pointer-events: none; }
-.loop .thumbs img { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border: 2px solid; border-radius: 3px; }
-.teaser .curves { width: 100%; height: auto; margin-top: 14px; }
+.carousel { position: relative; overflow: hidden; padding: 2px 0 20px; margin-bottom: -8px; }
+.ctrack { position: relative; aspect-ratio: 100 / 37.6; }      /* a slide is 50% wide and 4:3 */
+.slide { position: absolute; top: 0; left: 25%; width: 50%; margin: 0; border: 1px solid var(--line); border-radius: var(--radius);
+  overflow: hidden; background: #fff; cursor: pointer; transition: transform .8s ease, opacity .8s ease; }
+.slide.on { cursor: default; box-shadow: 0 6px 22px rgba(29, 33, 39, .10); }
+.slide canvas { width: 100%; aspect-ratio: 4 / 3; display: block; }
+.slide .loading { inset: 0; }
+.slide .thumbs { position: absolute; left: 8px; top: 8px; display: grid; grid-template-columns: repeat(2, 64px); gap: 4px; pointer-events: none; }
+.slide .thumbs img { width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border: 2px solid; border-radius: 3px; }
+.carr { position: absolute; top: 50%; transform: translateY(-50%); z-index: 3; width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, .92); color: var(--ink-2); font: 400 26px/1 var(--sans);
+  cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0 0 3px; }
+.carr:hover { background: #fff; color: var(--ink); }
+.carr.prev { left: 6px; } .carr.next { right: 6px; }
+.cdots { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cdot { width: 9px; height: 9px; border-radius: 50%; border: 0; padding: 0; background: #cfd4da; cursor: pointer; }
+.cdot.on { background: var(--ink); }
+.teaser .curves { width: 100%; height: auto; margin-top: 26px; }
 .teaser .caption { text-align: center; max-width: 860px; margin: 10px auto 0; }
 
 /* ---------- sections ---------- */
@@ -126,6 +136,13 @@ input[type=range] { accent-color: var(--ink); }
 
 /* ---------- depth grid ---------- */
 .dtiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+.dtiles.two { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+/* 3 x 2, filled column by column (section 02: input and GT | depths | errors) */
+.dtiles.three { grid-template-columns: repeat(3, 1fr); grid-template-rows: auto auto; grid-auto-flow: column; gap: 10px; }
+.viewer .vname { font-weight: 600; }
+.viewer.ours .vname { color: var(--ours); }
+
+/* ---------- two decoding paths (section 04) ---------- */
 .tile { margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
 .tile img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #f2f3f5; }
 .tile figcaption { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; padding: 5px 8px; color: var(--ink-2); line-height: 1.3; }
@@ -149,7 +166,7 @@ input[type=range] { accent-color: var(--ink); }
 .gsticky { position: sticky; top: 52px; z-index: 10; background: #fff; margin: -18px -18px 0; padding: 18px 18px 2px;
   border-radius: var(--radius) var(--radius) 0 0; }
 .gsticky .stepbar { margin-bottom: 10px; }
-.gtiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.gtiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .demo .viewers { margin-top: 4px; }
 .demo .chart { max-width: 640px; margin: 18px auto 0; }
 .chart svg { width: 100%; height: auto; }
@@ -176,14 +193,17 @@ footer { margin: 70px 0 0; padding: 26px 0 40px; border-top: 1px solid var(--lin
 
 @media (max-width: 860px) {
   .hero h1 { font-size: 32px; }
-  .loops { grid-template-columns: 1fr; }
-  .gtiles { grid-template-columns: repeat(2, 1fr); }
+  .ctrack { aspect-ratio: 100 / 60.2; }
+  .slide { left: 10%; width: 80%; }
   .viewers { grid-template-columns: 1fr; }
   .dtiles { grid-template-columns: repeat(2, 1fr); }
+  .dtiles.three { grid-template-columns: repeat(2, 1fr); grid-template-rows: none; grid-auto-flow: row; }
   .viewer canvas { height: 340px; }
   .gsticky { position: static; }
 }
 @media (max-width: 520px) {
   .wrap { padding: 0 16px; }
   h2 { font-size: 24px; }
+  .slide .thumbs { grid-template-columns: repeat(2, 48px); }
+  .slide .thumbs img { width: 48px; }
 }
