@@ -1,7 +1,7 @@
-Supplementary webpage (anonymous submission)
+GenMap: Scaling Feed-Forward 3D Reconstruction with Video Generative Priors
+Project page
 
-Open index.html in a recent browser (Chrome, Firefox, Safari or Edge). The page works offline,
-directly from this folder, and loads no external resources. The interactive 3D views need WebGL.
+A static page that loads no external resources. The interactive 3D views need WebGL.
 
 Contents
   index.html        the page
