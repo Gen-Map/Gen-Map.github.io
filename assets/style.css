@@ -67,7 +67,8 @@ a:hover { text-decoration: underline; }
 .cdots { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .cdot { width: 9px; height: 9px; border-radius: 50%; border: 0; padding: 0; background: #cfd4da; cursor: pointer; }
 .cdot.on { background: var(--ink); }
-.teaser .curves { width: 100%; height: auto; margin-top: 26px; }
+.teaser .curves { width: 100%; height: auto; }
+.teaser .carousel { margin-top: 34px; }
 .teaser .caption { text-align: center; max-width: 860px; margin: 10px auto 0; }
 
 /* ---------- sections ---------- */
@@ -210,3 +211,15 @@ footer { margin: 70px 0 0; padding: 26px 0 40px; border-top: 1px solid var(--lin
   .slide .thumbs { grid-template-columns: repeat(2, 48px); }
   .slide .thumbs img { width: 48px; }
 }
+
+/* ---------- scaling (03): interactive chart ---------- */
+.slegend { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 14px; font-weight: 600; margin: 6px 0 0; }
+.slegend span { display: inline-flex; align-items: center; gap: 7px; }
+.schart { position: relative; margin-top: 8px; }
+.schart svg { display: block; width: 100%; height: auto; }
+.schart .pt { cursor: default; }
+.schart .pt .mk { transition: transform .15s ease; transform-box: fill-box; transform-origin: center; }
+.schart .pt:hover .mk { transform: scale(1.45); }
+.stip { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, calc(-100% - 14px));
+  background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; line-height: 1.45;
+  box-shadow: 0 4px 14px rgba(29, 33, 39, .12); white-space: nowrap; }

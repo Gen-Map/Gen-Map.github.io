@@ -650,9 +650,145 @@
     sotaTable(); staticTables();
   }
 
+  // =====================================================================================
+  // Scaling (03): one of the eight metrics of the paper's backbone figure against backbone size, for every backbone
+  // of the study and the FLUX.2 [klein] 4B image-diffusion arm (data/scaling.js). Drawn at the container's pixel
+  // width so text keeps its size on phones; eases between metrics; hover (or tap) a point for its value.
+  // =====================================================================================
+  const FAMS = {
+    wan: { name: "Video diffusion (Wan)", col: "#cf465e", mk: "circle", line: true },
+    dino: { name: "Image SSL (DINO)", col: "#376fba", mk: "square", line: true },
+    flux: { name: "Image diffusion (FLUX.2 [klein] 4B)", col: "#8a4fb5", mk: "triangle", line: false },
+    vjepa: { name: "Video SSL (V-JEPA 2.1)", col: "#c07f12", mk: "diamond", line: false },
+  };
+  const SC = { m: "pose_auc_5", shown: null, raf: 0 };
+  function mkShape(kind, x, y, r, col) {
+    const st = `fill="${col}" stroke="#fff" stroke-width="1.6"`;
+    if (kind === "circle") return `<circle class="mk" cx="${x}" cy="${y}" r="${r}" ${st}/>`;
+    if (kind === "square") return `<rect class="mk" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" ${st}/>`;
+    if (kind === "triangle") { const h = r * 1.3; return `<polygon class="mk" points="${x},${y - h} ${x + h},${y + h * 0.8} ${x - h},${y + h * 0.8}" ${st}/>`; }
+    const d = r * 1.3; return `<polygon class="mk" points="${x},${y - d} ${x + d},${y} ${x},${y + d} ${x - d},${y}" ${st}/>`;
+  }
+  function scalingTarget(m) {
+    const D = window.GM_SCALING, vals = {};
+    D.arms.forEach((a) => { vals[a.key] = a.v[m]; });
+    const vs = Object.values(vals); let lo = Math.min(...vs), hi = Math.max(...vs); const pad = (hi - lo) * 0.12;
+    return { vals, lo: lo - pad, hi: hi + pad };
+  }
+  function scalingDraw(st) {
+    const D = window.GM_SCALING, met = D.metrics.find((x) => x.key === SC.m), box = $("#scal-chart");
+    const W = Math.max(340, Math.round(box.clientWidth)), H = Math.round(Math.min(480, Math.max(330, W * 0.5)));
+    const L = W < 560 ? 54 : 68, R = 22, Tp = 40, B = 50;
+    const lx0 = Math.log10(0.2), lx1 = Math.log10(24);
+    const x = (s) => L + (Math.log10(s) - lx0) / (lx1 - lx0) * (W - L - R);
+    const y = (v) => Tp + (1 - (v - st.lo) / (st.hi - st.lo)) * (H - Tp - B);
+    const step = niceStep((st.hi - st.lo) / 5), dec = Math.max(0, Math.ceil(-Math.log10(step) - 1e-9));
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${met.label} against backbone size">`;
+    s += `<text x="${L}" y="18" font-size="14.5" font-weight="600" fill="#1d2127">${met.label} ${met.up ? "↑" : "↓"}</text>`;
+    s += `<text x="${L}" y="34" font-size="12" fill="#6a737d">${met.up ? "higher is better" : "lower is better"}</text>`;
+    for (let t = Math.ceil(st.lo / step) * step; t <= st.hi + 1e-12; t += step) {
+      s += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#eceff2"/>`;
+      s += `<text x="${L - 8}" y="${y(t) + 4}" font-size="12" text-anchor="end" fill="#6a737d">${t.toFixed(dec)}</text>`;
+    }
+    s += `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#9aa2ab"/>`;
+    [0.3, 1, 3, 10].forEach((t) => {
+      s += `<line x1="${x(t)}" x2="${x(t)}" y1="${H - B}" y2="${H - B + 5}" stroke="#9aa2ab"/>`;
+      s += `<text x="${x(t)}" y="${H - B + 19}" font-size="12" text-anchor="middle" fill="#6a737d">${t}B</text>`;
+    });
+    s += `<text x="${(L + W - R) / 2}" y="${H - 8}" font-size="12.5" text-anchor="middle" fill="#3d444d">Backbone parameters</text>`;
+    const pts = D.arms.map((a) => ({ a, f: FAMS[a.fam], px: x(a.size), py: y(st.vals[a.key]) }));
+    const obst = [];                                         // marker and line samples, for the size labels
+    Object.keys(FAMS).forEach((fk) => {
+      const fp = pts.filter((p) => p.a.fam === fk).sort((p, q) => p.a.size - q.a.size);
+      if (FAMS[fk].line && fp.length > 1) {
+        s += `<polyline fill="none" stroke="${FAMS[fk].col}" stroke-width="2.6" stroke-linejoin="round" points="${fp.map((p) => `${p.px},${p.py}`).join(" ")}"/>`;
+        for (let i = 0; i + 1 < fp.length; i++) for (let u = 0; u <= 1; u += 0.04)
+          obst.push([fp[i].px + (fp[i + 1].px - fp[i].px) * u, fp[i].py + (fp[i + 1].py - fp[i].py) * u]);
+      }
+    });
+    pts.forEach((p) => obst.push([p.px, p.py]));
+    const placed = [];
+    const cands = [[0, -13, "middle"], [0, 21, "middle"], [11, 4, "start"], [-11, 4, "end"],
+      [10, -9, "start"], [-10, -9, "end"], [10, 17, "start"], [-10, 17, "end"]];
+    pts.forEach((p) => {
+      const txt = `${p.a.size}B`, w = txt.length * 7.0, h = 13;
+      let best = null;
+      cands.forEach(([dx, dy, an], i) => {
+        const x0 = an === "middle" ? p.px + dx - w / 2 : an === "start" ? p.px + dx : p.px + dx - w, y0 = p.py + dy - h + 3;
+        const bx = [x0 - 2, y0 - 1, x0 + w + 2, y0 + h + 1];
+        let hit = obst.filter(([ox, oy]) => ox > bx[0] - 5 && ox < bx[2] + 5 && oy > bx[1] - 5 && oy < bx[3] + 5).length;
+        hit += 50 * placed.filter((q) => !(q[2] < bx[0] || q[0] > bx[2] || q[3] < bx[1] || q[1] > bx[3])).length;
+        hit += 100 * (bx[0] < L || bx[2] > W - R || bx[1] < Tp - 4 || bx[3] > H - B);
+        if (!best || hit < best.hit) best = { hit, i, bx, dx, dy, an };
+      });
+      placed.push(best.bx);
+      s += `<text x="${p.px + best.dx}" y="${p.py + best.dy}" font-size="12" text-anchor="${best.an}" fill="${p.f.col}">${txt}</text>`;
+    });
+    pts.forEach((p) => {
+      s += `<g class="pt" data-k="${p.a.key}">${mkShape(p.f.mk, p.px, p.py, p.f.line ? 6 : 7, p.f.col)}` +
+        `<circle cx="${p.px}" cy="${p.py}" r="16" fill="transparent"/></g>`;
+    });
+    s += "</svg>";
+    const tip = $(".stip", box);
+    $$("svg", box).forEach((e) => e.remove());
+    box.insertAdjacentHTML("afterbegin", s);
+    SC.pts = pts; SC.shown = st;
+    tip.hidden = true;
+  }
+  function scalingShow(m) {
+    SC.m = m;
+    const to = scalingTarget(m), from = SC.shown;
+    cancelAnimationFrame(SC.raf);
+    if (!from) { scalingDraw(to); return; }
+    const t0 = performance.now(), dur = 450;
+    const tick = (now) => {
+      const u = Math.min(1, (now - t0) / dur), e = u * u * (3 - 2 * u), vals = {};
+      // each metric is shown in its own axis range: interpolate positions through the normalised range
+      Object.keys(to.vals).forEach((k) => {
+        const a = (from.vals[k] - from.lo) / (from.hi - from.lo), b = (to.vals[k] - to.lo) / (to.hi - to.lo);
+        vals[k] = to.lo + (a + (b - a) * e) * (to.hi - to.lo);
+      });
+      scalingDraw(u < 1 ? { vals, lo: to.lo, hi: to.hi } : to);
+      if (u < 1) SC.raf = requestAnimationFrame(tick);
+    };
+    SC.raf = requestAnimationFrame(tick);
+  }
+  function initScaling() {
+    const D = window.GM_SCALING; if (!D || !$("#scal-chart")) return;
+    const groups = { "scal-pose": D.metrics.slice(0, 4), "scal-geo": D.metrics.slice(4) };
+    const short = { "Pose AUC@5": "AUC@5", "Pose AUC@30": "AUC@30", "Rotation error (°)": "Rotation err.",
+      "Translation error (°)": "Translation err.", "Pointmap inliers τ (%)": "Pointmap τ", "Depth inliers τ (%)": "Depth τ" };
+    Object.entries(groups).forEach(([id, ms]) => {
+      $("#" + id).innerHTML = ms.map((m) => `<button data-v="${m.key}" class="${m.key === SC.m ? "on" : ""}">${short[m.label] || m.label}</button>`).join("");
+    });
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("#scal-pose button, #scal-geo button"); if (!b) return;
+      $$("#scal-pose button, #scal-geo button").forEach((x) => x.classList.toggle("on", x === b));
+      scalingShow(b.dataset.v);
+    });
+    $("#scal-legend").innerHTML = Object.values(FAMS).map((f) =>
+      `<span style="color:${f.col}"><svg width="${f.line ? 30 : 18}" height="16" viewBox="0 0 ${f.line ? 30 : 18} 16">` +
+      (f.line ? `<line x1="1" x2="29" y1="8" y2="8" stroke="${f.col}" stroke-width="2.6"/>` : "") +
+      mkShape(f.mk, f.line ? 15 : 9, 8, 5, f.col) + `</svg>${f.name}</span>`).join("");
+    const box = $("#scal-chart"), tip = $(".stip", box);
+    const showTip = (e) => {
+      const g = e.target.closest(".pt"); if (!g) { tip.hidden = true; return; }
+      const p = SC.pts.find((q) => q.a.key === g.dataset.k), met = D.metrics.find((x) => x.key === SC.m);
+      const sv = box.querySelector("svg"), k = sv.getBoundingClientRect().width / sv.viewBox.baseVal.width;
+      tip.innerHTML = `<b style="color:${p.f.col}">${p.a.name}</b><br>${met.label}: <b>${p.a.v[SC.m].toFixed(met.digits)}</b>`;
+      tip.style.left = `${p.px * k}px`; tip.style.top = `${p.py * k}px`; tip.hidden = false;
+    };
+    box.addEventListener("pointerover", showTip);
+    box.addEventListener("pointerdown", showTip);
+    box.addEventListener("pointerleave", () => { tip.hidden = true; });
+    let rt = 0;
+    window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => SC.shown && scalingDraw(scalingTarget(SC.m)), 120); });
+    scalingShow(SC.m);
+  }
+
   let started = false;
   const start = () => { if (started) return; started = true;
-    initGallery(); initScenes(); initGen(); initVae(); initTok(); initTables(); };
+    initGallery(); initScenes(); initGen(); initVae(); initTok(); initTables(); initScaling(); };
   document.addEventListener("DOMContentLoaded", start);
   if (document.readyState !== "loading") start();
 })();

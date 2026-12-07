@@ -15,11 +15,11 @@
     <nav>
       <a href="#overview">Overview</a>
       <a href="#results3d">3D results</a>
+      <a href="#scaling">Scaling</a>
       <a href="#tables">Per-dataset results</a>
       <a href="#vae">VAE decoding</a>
       <a href="#generation">Regression vs. generation</a>
       <a href="#tokens">Tokens per view</a>
-      <a href="#scaling">Scaling</a>
     </nav>
   </div>
 </header>
@@ -37,6 +37,9 @@
   </div>
 
   <div class="teaser" id="teaser">
+    <img class="curves" src="img/teaser_curves.png" alt="Pose AUC@5 and pointmap error against backbone size, and pointmap error over training" width="2062" height="675">
+    <p class="caption">With the same post-training data and supervision (ScanNet++ v2), video diffusion backbones improve
+      much faster with size than DINO.</p>
     <div class="carousel" id="gallery" aria-roledescription="carousel" aria-label="Reconstructions by our 14B model">
       <div class="ctrack"></div>
       <button class="carr prev" aria-label="Previous scene">‹</button>
@@ -45,9 +48,6 @@
     <div class="cdots" id="gallery-dots"></div>
     <p class="caption">Reconstructions by GenMap from 2 or 4 unposed images. Everything shown is predicted:
       geometry, cameras and metric scale.</p>
-    <img class="curves" src="img/teaser_curves.png" alt="Pose AUC@5 and pointmap error against backbone size, and pointmap error over training" width="2039" height="344">
-    <p class="caption">With the same post-training data and supervision (ScanNet++ v2), video diffusion backbones improve
-      much faster with size than DINO.</p>
   </div>
 
   <!-- ===================================================== overview -->
@@ -108,9 +108,30 @@
       truth.</p>
   </section>
 
+  <!-- ===================================================== scaling -->
+  <section id="scaling">
+    <div class="sec-head"><span class="no">03</span><h2>Scaling the pretrained backbone</h2></div>
+    <p class="lead">Every backbone is trained with the same data (ScanNet++ v2), loss and schedule, and evaluated on the
+      same 4,000 two-view validation sets. Pick a metric; hover or tap a point for its value.</p>
+    <div class="controls">
+      <div class="group"><span class="lab">Pose</span><div class="seg" id="scal-pose"></div></div>
+      <div class="group"><span class="lab">Geometry</span><div class="seg" id="scal-geo"></div></div>
+    </div>
+    <div class="slegend" id="scal-legend"></div>
+    <div class="chart schart" id="scal-chart"><div class="stip" hidden></div></div>
+    <p class="caption">Values at the end of training; lines connect the sizes of one family and are not fits. Rotation
+      and translation errors are the mean angular errors of the relative pose between the two views; τ is the inlier
+      ratio at 1.03. FLUX.2 [klein] Base 4B, an image diffusion model trained in the same way as Wan 5B, matches Wan 5B
+      on depth and pointmap error, but on pose it falls to the level of the smallest backbones.</p>
+    <div class="tablewrap"><table id="tab-backbones"></table></div>
+    <figure><img src="img/compute.png" alt="Accuracy against training compute" loading="lazy">
+      <figcaption class="caption"><b>Accuracy against training compute</b> (one point per evaluated checkpoint; backbone
+        FLOPs). Gray lines: released MapAnything models.</figcaption></figure>
+  </section>
+
   <!-- ===================================================== tables -->
   <section id="tables">
-    <div class="sec-head"><span class="no">03</span><h2>Per-dataset results</h2></div>
+    <div class="sec-head"><span class="no">04</span><h2>Per-dataset results</h2></div>
     <p class="lead">MapAnything's benchmark. GenMap is trained on the six datasets of MapAnything (Apache).</p>
     <div class="controls">
       <div class="group"><span class="lab">Views</span><div class="seg" id="tab-nv"><button data-v="2" class="on">2 views</button><button data-v="4">4 views</button></div></div>
@@ -123,7 +144,7 @@
 
   <!-- ===================================================== VAE decoding -->
   <section id="vae">
-    <div class="sec-head"><span class="no">04</span><h2>Direct geometric decoding or VAE decoding?</h2></div>
+    <div class="sec-head"><span class="no">05</span><h2>Direct geometric decoding or VAE decoding?</h2></div>
     <p class="lead">A video diffusion model normally outputs VAE latents, which the VAE decoder turns into pixels. Models
       that reuse a video diffusion model for geometry, such as GenCeption, keep this path for depth. We tried it on our
       1.3B model. The two models below share the backbone, data and training schedule. They differ only in how depth
@@ -148,7 +169,7 @@
 
   <!-- ===================================================== generation -->
   <section id="generation">
-    <div class="sec-head"><span class="no">05</span><h2>Regression or generation?</h2></div>
+    <div class="sec-head"><span class="no">06</span><h2>Regression or generation?</h2></div>
     <p class="lead">Our generative 1.3B ablation retains the backbone, heads, 
       and loss but generates depth and cameras from noise via flow matching. 
       The 10-step trajectory below sharpens the depth without improving accuracy, and more steps worsen the results (table).</p>
@@ -181,23 +202,13 @@
 
   <!-- ===================================================== tokens per view -->
   <section id="tokens">
-    <div class="sec-head"><span class="no">06</span><h2>Tokens per view</h2></div>
+    <div class="sec-head"><span class="no">07</span><h2>Tokens per view</h2></div>
     <p class="lead">The VAE of Wan2.2-TI2V-5B downsamples images 16 times instead of 8. With its pretrained 2×2 patches,
       a 512×288 view becomes 144 tokens, four times fewer than with the other video backbones. Upsampling each image 2×
       before the VAE gives 576 tokens per view with the same weights.</p>
     <p class="caption">The table also lists the paper's other way to get 576 tokens, a 1×1 patch embedding, which
       changes how the pretrained transformer receives the latents.</p>
     <div class="tablewrap"><table id="tab-tok"></table></div>
-  </section>
-
-  <!-- ===================================================== scaling -->
-  <section id="scaling">
-    <div class="sec-head"><span class="no">07</span><h2>Scaling the pretrained backbone</h2></div>
-    <p class="lead">Same data (ScanNet++ v2), loss and schedule for every backbone; 4,000 two-view validation sets.</p>
-    <div class="tablewrap"><table id="tab-backbones"></table></div>
-    <figure><img src="img/compute.png" alt="Accuracy against training compute" loading="lazy">
-      <figcaption class="caption"><b>Accuracy against training compute</b> (one point per evaluated checkpoint; backbone
-        FLOPs). Gray lines: released MapAnything models.</figcaption></figure>
   </section>
 
 </div>
@@ -208,6 +219,7 @@
 <script src="assets/viewer.js"></script>
 <script src="data/scenes/index.js"></script>
 <script src="data/tables.js"></script>
+<script src="data/scaling.js"></script>
 <script src="data/vae/index.js"></script>
 <script src="data/gallery/index.js"></script>
 <script src="assets/app.js"></script>
