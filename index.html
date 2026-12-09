@@ -78,8 +78,9 @@
         heads estimate camera poses, intrinsics, and metric scale. These predictions form a metric 3D reconstruction in
         a single forward pass, without iterative denoising.</figcaption>
     </figure>
-    <h3 class="sub">Abstract</h3>
-    <p class="abstract">Most multi-view feed-forward 3D reconstruction models build on image encoders pretrained through
+    <details class="fold" id="abstract-fold">
+      <summary>Abstract</summary>
+      <p class="abstract">Most multi-view feed-forward 3D reconstruction models build on image encoders pretrained through
       self-distillation (e.g., DINO). We show that video diffusion models offer a stronger foundation for scaling 3D
       reconstruction, delivering greater gains in geometric accuracy as pretrained model capacity increases. Video
       generation provides scalable self-supervision for learning relationships across observations, but transferring
@@ -93,6 +94,7 @@
       both two- and four-view reconstruction. Using the same datasets as MapAnything (Apache), with substantially fewer
       training images seen, it reduces average pointmap error by over 30%. These results establish video generative
       pretraining as a practical foundation for scaling feed-forward 3D reconstruction.</p>
+    </details>
   </section>
 
   <!-- ===================================================== 3D results -->

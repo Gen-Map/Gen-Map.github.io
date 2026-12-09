@@ -274,6 +274,7 @@ table.clickable tbody tr.on td { background: var(--ours-soft); }
 .legend-rank span { display: inline-block; padding: 0 6px; border-radius: 3px; margin-right: 4px; font-size: 12.5px; }
 
 .abstract { color: var(--ink-2); }
+#abstract-fold .abstract { margin: 2px 16px 14px; }
 footer { margin: 70px 0 0; padding: 26px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; text-align: center; }
 
 @media (max-width: 900px) {
