@@ -180,6 +180,8 @@ details.fold + .tablewrap { margin-top: 18px; }
 .inputs { display: flex; gap: 8px; align-items: center; margin: 2px 0 10px; flex-wrap: wrap; }
 .inputs img { height: 72px; width: auto; border-radius: 6px; border: 1px solid var(--line); }
 .inputs .lab { font-size: 13px; color: var(--muted); margin-right: 4px; }
+.inputs.colored img { border-width: 2px; }
+.viewer.wide canvas { height: 560px; }
 
 .cbar { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
 /* bar and ticks are spans: make them blocks so their width applies (the tick labels are placed in % of it), and
@@ -286,6 +288,7 @@ footer { margin: 70px 0 0; padding: 26px 0 40px; border-top: 1px solid var(--lin
   .dtiles { grid-template-columns: repeat(2, 1fr); }
   .dtiles.three { grid-template-columns: repeat(2, 1fr); grid-template-rows: none; grid-auto-flow: row; }
   .viewer canvas, .fold .viewer canvas { height: 340px; }
+  .viewer.wide canvas { height: 400px; }
   .cmp { grid-template-columns: 1fr; }
   .cmp-side { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
   .cmp-side > * { grid-column: 1 / -1; }

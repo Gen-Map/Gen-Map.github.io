@@ -18,6 +18,7 @@
     <nav>
       <a href="#overview">Overview</a>
       <a href="#results3d">3D results</a>
+      <a href="#wild">In the wild</a>
       <a href="#scaling">Scaling</a>
       <a href="#tables">Benchmark</a>
       <a href="#vae">VAE decoding</a>
@@ -121,9 +122,21 @@
     </details>
   </section>
 
+  <!-- ===================================================== in the wild -->
+  <section id="wild">
+    <div class="sec-head"><span class="no">03</span><h2>In the wild</h2></div>
+    <p class="lead">Casual phone photos and video frames.</p>
+    <div class="scenebar" id="wild-bar">
+      <div class="thumbs-strip" id="wild-thumbs"></div>
+      <button class="btn" id="wild-reset">Reset view</button>
+    </div>
+    <div class="inputs colored" id="wild-inputs"></div>
+    <div class="viewer wide" id="v-wild"><div class="vhead"><span class="vname"></span><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
+  </section>
+
   <!-- ===================================================== scaling -->
   <section id="scaling">
-    <div class="sec-head"><span class="no">03</span><h2>Scaling the pretrained backbone</h2></div>
+    <div class="sec-head"><span class="no">04</span><h2>Scaling the pretrained backbone</h2></div>
     <p class="lead">Every backbone is trained with the same data (ScanNet++ v2), loss and schedule, and evaluated on the
       same 4,000 two-view validation sets.</p>
     <div class="controls">
@@ -152,7 +165,7 @@
 
   <!-- ===================================================== tables -->
   <section id="tables">
-    <div class="sec-head"><span class="no">04</span><h2>Benchmark results</h2></div>
+    <div class="sec-head"><span class="no">05</span><h2>Benchmark results</h2></div>
     <p class="lead">MapAnything's benchmark. GenMap is trained on the six datasets of MapAnything (Apache).</p>
     <div class="controls">
       <div class="group"><span class="lab">Views</span><div class="seg" id="tab-nv"><button data-v="2" class="on">2 views</button><button data-v="4">4 views</button></div></div>
@@ -165,7 +178,7 @@
 
   <!-- ===================================================== VAE decoding -->
   <section id="vae">
-    <div class="sec-head"><span class="no">05</span><h2>Direct geometric decoding or VAE decoding?</h2></div>
+    <div class="sec-head"><span class="no">06</span><h2>Direct geometric decoding or VAE decoding?</h2></div>
     <p class="lead">A video diffusion model normally outputs VAE latents, which the VAE decoder turns into pixels. Models
       that reuse a video diffusion model for geometry, such as GenCeption, keep this path for depth. We tried it on our
       1.3B model. The two models below share the backbone, data and training schedule. They differ only in how depth
@@ -198,7 +211,7 @@
 
   <!-- ===================================================== generation -->
   <section id="generation">
-    <div class="sec-head"><span class="no">06</span><h2>Regression or generation?</h2></div>
+    <div class="sec-head"><span class="no">07</span><h2>Regression or generation?</h2></div>
     <p class="lead">Our generative 1.3B ablation keeps the backbone, heads and loss, but generates depth and cameras from
       noise via flow matching. Over its 10 sampling steps the depth gets sharper but not more accurate, and more steps
       make the results worse (table).</p>
@@ -232,7 +245,7 @@
 
   <!-- ===================================================== tokens per view -->
   <section id="tokens">
-    <div class="sec-head"><span class="no">07</span><h2>Tokens matter as much as parameters</h2></div>
+    <div class="sec-head"><span class="no">08</span><h2>Tokens matter as much as parameters</h2></div>
     <p class="lead">The VAE of Wan2.2-TI2V-5B downsamples images 16× instead of 8×. With its pretrained 2×2 patches, a
       512×288 view becomes 144 tokens, four times fewer than with Wan2.1, and the 5B model falls behind the 1.3B one.
       Upsampling each image 2× before the VAE gives 576 tokens per view again, with the same weights.</p>
@@ -267,6 +280,7 @@
 <script src="data/curves.js"></script>
 <script src="data/vae/index.js"></script>
 <script src="data/gallery/index.js"></script>
+<script src="data/wild/index.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

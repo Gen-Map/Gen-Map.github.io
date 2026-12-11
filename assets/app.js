@@ -343,7 +343,7 @@
     draw(); resizers.push(draw);
   }
 
-  // ---------- convergence (03): DINOv3 7B first, then the two video models, drawn over time ----------
+  // ---------- convergence (04): DINOv3 7B first, then the two video models, drawn over time ----------
   function initConvergence() {
     const box = $("#conv-charts"), C = window.GM_CURVES; if (!box || !C) return;
     const ST = { v3_7b: { col: "#2f66b3", mk: "square" }, wan5: { col: "#e58a9c", mk: "circle" }, wan14: { col: "#cf465e", mk: "circle" } };
@@ -379,7 +379,7 @@
     $("#conv-replay").onclick = play;
   }
 
-  // ---------- compute (03): pointmap error against training compute ----------
+  // ---------- compute (04): pointmap error against training compute ----------
   function initCompute() {
     const box = $("#compute-chart"), C = window.GM_CURVES; if (!box || !C) return;
     const ST = { wan5: "#e58a9c", wan14: "#cf465e", v3_7b: "#2f66b3" };
@@ -476,6 +476,47 @@
       });
     };
     requestAnimationFrame(tick);
+  }
+
+  // =====================================================================================
+  // In the wild (03): our 14B model on phone photos and video frames we took (data/wild, build_itw.py: meshes on every
+  // 2nd pixel). One interactive viewer in the gallery's format (meshes, frustums with their images); it swings until
+  // it is touched.
+  // The first scene loads when the section comes into view.
+  // =====================================================================================
+  function initWild() {
+    const items = window.GM_WILD || [], box = $("#v-wild");
+    if (!items.length || !box) return;
+    const orbit = new GM.OrbitState(), viewer = new GM.PointViewer($("canvas", box), orbit, { fov: 38 });
+    const layers = {};
+    let cur = null;
+    const strip = thumbStrip($("#wild-thumbs"), items.map((it) => ({ id: it.id, src: `img/wild/${it.id}_in0.webp`, title: it.title })), (id) => select(id));
+    async function select(id) {
+      cur = id; strip.set(id);
+      const it = items.find((x) => x.id === id), inp = $("#wild-inputs");
+      inp.innerHTML = "<span class='lab'>Input views</span>";
+      for (let k = 0; k < it.views; k++) inp.appendChild(el("img", { src: `img/wild/${id}_in${k}.webp`, alt: `input view ${k + 1}`, style: `border-color:${VIEW_HEX[k]}` }));
+      $(".vname", box).textContent = it.title; $(".stats", box).textContent = it.note || "";
+      $(".loading", box).style.display = "flex";
+      let d;
+      try { d = await loadData("gal/" + id, `data/wild/${id}.js`); } catch (e) { return; }
+      if (cur !== id) return;
+      if (!layers[id]) {
+        const grid = GM.decodeGrid({ views: d.views, rgb: d.rgb }, d.q), m = GM.decodeMesh({ b64: d.b64, quad: d.quad }, grid);
+        const size = FRUSTUM * d.ext, rays = d.rays.map(capCorners);
+        // no loose vertices (those without a triangle) as points: on these scenes they read as dotted stripes
+        layers[id] = [{ pos: m.pos, col: m.rgb, idx: m.idx }, { ...GM.imagePlanes(d.poses, size, rays, grid, 3), noClip: true },
+          { ...GM.frustums(d.poses, size, VIEW_RGB, rays), mode: "lines" }];
+      }
+      viewer.fov = d.cam.fov; viewer.clip = d.cam.clip || null;
+      orbit.setHome(d.cam.target, d.cam.eye, d.cam.up);
+      viewer.setLayers(layers[id]);
+      $(".loading", box).style.display = "none";
+    }
+    $("#wild-reset").onclick = () => orbit.reset();
+    GM.swing(orbit, $("canvas", box));
+    strip.set(items[0].id);
+    onVisible(box, () => { if (!cur) select(items[0].id); }, 0.05);
   }
 
   // =====================================================================================
@@ -651,7 +692,7 @@
   }
 
   // =====================================================================================
-  // VAE decoding vs direct decoding (05): the input views and the ground truth at the side, the two models in a
+  // VAE decoding vs direct decoding (06): the input views and the ground truth at the side, the two models in a
   // swipe comparison, the point clouds in a fold (loaded when it is opened)
   // =====================================================================================
   function initVae() {
@@ -710,7 +751,7 @@
   }
 
   // =====================================================================================
-  // Regression vs generation (06): the generative estimate along its 10-step trajectory and the regression model
+  // Regression vs generation (07): the generative estimate along its 10-step trajectory and the regression model
   // in a swipe comparison; the input views and the ground truth at the side; point clouds in a fold
   // =====================================================================================
   const GEN_PAIRS = ["pair1", "pair2", "pair3", "pair4"];
@@ -843,7 +884,7 @@
   }
 
   // =====================================================================================
-  // Tokens (07): one 512x288 view with its token grid for each row of the table; the rows play in turn while the
+  // Tokens (08): one 512x288 view with its token grid for each row of the table; the rows play in turn while the
   // section is on screen, and a click on a row shows it
   // =====================================================================================
   function initTokens() {
@@ -940,7 +981,7 @@
   }
 
   // =====================================================================================
-  // Scaling (03): one of the eight metrics of the paper's backbone figure against backbone size, for every backbone
+  // Scaling (04): one of the eight metrics of the paper's backbone figure against backbone size, for every backbone
   // of the study and the FLUX.2 [klein] 4B image-diffusion arm (data/scaling.js). Eases between metrics; hover (or
   // tap) a point for its value.
   // =====================================================================================
@@ -1046,7 +1087,7 @@
   let started = false;
   const start = () => { if (started) return; started = true;
     const run = (f) => { try { f(); } catch (e) { console.error(e); } };
-    [initTeaserCurves, initGallery, initMethod, initScenes, initScaling, initConvergence, initCompute, initTables, initVae, initGen, initTokens].forEach(run); };
+    [initTeaserCurves, initGallery, initMethod, initScenes, initWild, initScaling, initConvergence, initCompute, initTables, initVae, initGen, initTokens].forEach(run); };
   document.addEventListener("DOMContentLoaded", start);
   if (document.readyState !== "loading") start();
 })();
