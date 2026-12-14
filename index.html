@@ -3,49 +3,111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
 <title>GenMap: Scaling Feed-Forward 3D Reconstruction with Video Generative Priors</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<meta name="description" content="GenMap uses a pretrained video diffusion transformer to reconstruct metric 3D geometry and cameras from sparse, unposed images in a single forward pass.">
+<link rel="canonical" href="https://gen-map.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gen-map.github.io/">
+<meta property="og:title" content="GenMap: Scaling Feed-Forward 3D Reconstruction with Video Generative Priors">
+<meta property="og:description" content="GenMap uses a pretrained video diffusion transformer to reconstruct metric 3D geometry and cameras from sparse, unposed images in a single forward pass.">
+<meta property="og:image" content="https://gen-map.github.io/img/genmap-social.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Four input photos of Smith Hall alongside GenMap’s 3D reconstruction and predicted camera positions.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="GenMap: Scaling Feed-Forward 3D Reconstruction with Video Generative Priors">
+<meta name="twitter:description" content="GenMap uses a pretrained video diffusion transformer to reconstruct metric 3D geometry and cameras from sparse, unposed images in a single forward pass.">
+<meta name="twitter:image" content="https://gen-map.github.io/img/genmap-social.png">
+<meta name="twitter:image:alt" content="Four input photos of Smith Hall alongside GenMap’s 3D reconstruction and predicted camera positions.">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
 
-<header class="topbar">
-  <div class="wrap">
-    <a class="brand" href="#top">Gen<span>Map</span></a>
-    <nav>
-      <a href="#overview">Overview</a>
-      <a href="#results3d">3D results</a>
-      <a href="#wild">In the wild</a>
-      <a href="#scaling">Scaling</a>
-      <a href="#tables">Benchmark</a>
-      <a href="#vae">VAE decoding</a>
-      <a href="#generation">Regression vs. generation</a>
-      <a href="#tokens">Tokens</a>
-    </nav>
+<nav class="contents" aria-label="Page contents">
+  <div class="contents-title">Contents</div>
+  <button type="button" class="contents-toggle" aria-controls="section-links" aria-expanded="false">
+    Contents <span>Summary</span>
+  </button>
+  <div id="section-links">
+    <a href="#top" aria-current="location">Summary</a>
+    <a href="#overview">Overview</a>
+    <div class="contents-row">
+      <a href="#qualitative">Qualitative results</a>
+      <button type="button" aria-label="Qualitative results subsections" aria-expanded="true" aria-controls="qualitative-links"></button>
+    </div>
+    <div id="qualitative-links">
+      <a class="sub" href="#results3d">Benchmark Results</a>
+      <a class="sub" href="#wild">In-the-wild results</a>
+    </div>
+    <div class="contents-row">
+      <a href="#scaling">Backbone scaling</a>
+      <button type="button" aria-label="Backbone scaling subsections" aria-expanded="true" aria-controls="scaling-links"></button>
+    </div>
+    <div id="scaling-links">
+      <a href="#convergence" class="sub">Convergence</a>
+      <a href="#compute" class="sub">Compute</a>
+    </div>
+    <a href="#tables">Benchmark</a>
+    <div class="contents-row">
+      <a href="#design-choices">Design choices</a>
+      <button type="button" aria-label="Design choices subsections" aria-expanded="true" aria-controls="design-links"></button>
+    </div>
+    <div id="design-links">
+      <a class="sub" href="#vae">Direct vs. VAE decoding</a>
+      <a class="sub" href="#generation">Regression vs. generation</a>
+      <a class="sub" href="#tokens">Tokens per view</a>
+    </div>
+    <a href="#acknowledgments">Acknowledgments</a>
+    <a href="#citation">BibTeX</a>
   </div>
-</header>
+</nav>
 
 <main id="top">
 <div class="wrap">
 
   <div class="hero">
-    <h1><span class="name">GenMap</span>: Scaling Feed-Forward 3D Reconstruction with Video Generative Priors</h1>
+    <h1><span class="name">Gen<span>Map</span></span> Scaling <span class="compound">Feed-Forward</span> 3D&nbsp;Reconstruction
+      <span class="priors">with Video Generative Priors</span></h1>
     <div class="authors">
-      <a href="https://szqwu.github.io/">Qi Wu</a>
-      <a href="https://www.cs.cmu.edu/~tkhurana/">Tarasha Khurana<sup>1</sup></a>
-      <a href="https://www.cs.cmu.edu/~deva/">Deva Ramanan</a>
-      <a href="https://www.khiemvuong.com/">Khiem Vuong</a>
+      <span>
+        <a href="https://szqwu.github.io/">Qi Wu</a>
+        <a href="https://www.cs.cmu.edu/~tkhurana/">Tarasha Khurana<sup>*</sup></a>
+      </span>
+      <span>
+        <a href="https://www.cs.cmu.edu/~deva/">Deva Ramanan</a>
+        <a href="https://www.khiemvuong.com/">Khiem Vuong</a>
+      </span>
     </div>
     <div class="affil">Carnegie Mellon University</div>
-    <div class="affil-note"><sup>1</sup>Work done at Carnegie Mellon University</div>
-    <div class="links"><a class="btn pill-btn" href="genmap.pdf">Paper</a></div>
-    <p class="tldr"><b>TL;DR.</b> We build a feed-forward multi-view reconstruction model on a pretrained video
-      diffusion transformer. From sparse, unposed images it predicts depth, cameras, intrinsics and metric scale in a
-      <b>single forward pass</b>. Under the same data and supervision, video diffusion backbones gain much more from
-      size than DINO, and our 14B model has the <b>best average pointmap accuracy</b> on MapAnything's benchmark.</p>
+    <div class="affil-note"><sup>*</sup>Work done at Carnegie Mellon University</div>
+    <div class="links">
+      <a class="btn pill-btn" href="genmap.pdf">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 12h6M9 16h4"/>
+        </svg>
+        Paper (PDF)
+      </a>
+      <a class="btn pill-btn" href="https://github.com/szqwu/GenMap" aria-label="Code on GitHub">
+        <svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+        </svg>
+        Code
+      </a>
+      <a class="btn pill-btn" href="#citation">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M3 5h7v7c0 4-2 6-6 7v-3c2-.6 3-1.8 3-4H3zm11 0h7v7c0 4-2 6-6 7v-3c2-.6 3-1.8 3-4h-4z"/>
+        </svg>
+        BibTeX
+      </a>
+    </div>
+    <div class="tldr">
+      <p><b class="tldr-label">TL;DR.</b> We build a feed-forward multi-view reconstruction model on a pretrained video
+        diffusion transformer. From sparse, unposed images it predicts depth, cameras, intrinsics and metric scale in a
+        <b>single forward pass</b>.</p>
+      <p>Under the same data and supervision, video diffusion backbones gain much more from
+        size than DINO, and our 14B model has the <b>best average pointmap accuracy</b> on MapAnything's benchmark.</p>
+    </div>
   </div>
 
   <div class="teaser" id="teaser">
@@ -64,7 +126,7 @@
 
   <!-- ===================================================== overview -->
   <section id="overview">
-    <div class="sec-head"><span class="no">01</span><h2>Overview</h2></div>
+    <h2 class="sec-head">Overview</h2>
     <figure class="method-anim" id="method">
       <div class="msteps" id="method-steps"></div>
       <div class="mvid">
@@ -74,10 +136,10 @@
         <button class="btn replay" id="method-replay" hidden>↻ Replay</button>
       </div>
       <figcaption class="caption">Sparse, unposed images are independently encoded by a frozen video VAE and passed
-        without added noise to a pretrained video diffusion transformer, together with learnable camera and scale
-        tokens. A DPT-style dense decoder predicts depth maps directly, replacing VAE-based output decoding, while MLP
-        heads estimate camera poses, intrinsics, and metric scale. These predictions form a metric 3D reconstruction in
-        a single forward pass, without iterative denoising.</figcaption>
+        without added noise to a pretrained video diffusion transformer, with learnable camera and scale tokens.
+        A DPT-style decoder predicts depth directly, replacing VAE-based decoding, while MLP heads estimate camera
+        poses, intrinsics, and metric scale. <b>They form a metric 3D reconstruction in one forward pass
+        without iterative denoising.</b></figcaption>
     </figure>
     <details class="fold" id="abstract-fold">
       <summary>Abstract</summary>
@@ -98,47 +160,51 @@
     </details>
   </section>
 
-  <!-- ===================================================== 3D results -->
-  <section id="results3d">
-    <div class="sec-head"><span class="no">02</span><h2>Interactive 3D comparison</h2></div>
-    <p class="lead">Our 14B model, the baselines and the ground truth on benchmark scenes. Both viewers share one camera.</p>
-    <div class="scenebar sticky" id="scene-bar">
-      <div class="thumbs-strip" id="scene-thumbs"></div>
-      <button class="btn" id="reset-view">Reset view</button>
-    </div>
-    <div class="inputs" id="scene-inputs"></div>
-    <div class="viewers">
-      <div class="viewer" id="v-left"><div class="vhead"><select data-side="left"></select><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
-      <div class="viewer ours" id="v-right"><div class="vhead"><span class="vname">GenMap (ours)</span><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
-    </div>
-    <details class="fold" id="depth-fold">
-      <summary>Depth maps and depth error</summary>
-      <div class="controls">
-        <div class="thumbs-strip left" id="depth-view"></div>
-        <span class="cbar" id="depth-bar"></span>
-        <span class="cbar" id="depth-err-bar"></span>
-      </div>
-      <div class="dtiles three" id="depth-grid"></div>
-    </details>
-  </section>
+  <!-- ===================================================== qualitative results -->
+  <section id="qualitative">
+    <h2 class="sec-head">Qualitative results</h2>
 
-  <!-- ===================================================== in the wild -->
-  <section id="wild">
-    <div class="sec-head"><span class="no">03</span><h2>In the wild</h2></div>
-    <p class="lead">Casual phone photos and video frames.</p>
-    <div class="scenebar" id="wild-bar">
-      <div class="thumbs-strip" id="wild-thumbs"></div>
-      <button class="btn" id="wild-reset">Reset view</button>
-    </div>
-    <div class="inputs colored" id="wild-inputs"></div>
-    <div class="viewer wide" id="v-wild"><div class="vhead"><span class="vname"></span><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
+    <section id="results3d">
+      <h3 class="sub">Interactive 3D comparison</h3>
+      <p class="lead">Our 14B model, baselines, and ground truth on three benchmark datasets (ScanNet++ v2, TartanAirV2-WB, and ETH3D).</p>
+      <div class="scenebar sticky" id="scene-bar">
+        <div class="thumbs-strip" id="scene-thumbs"></div>
+        <button class="btn" id="reset-view">Reset view</button>
+      </div>
+      <div class="inputs" id="scene-inputs"></div>
+      <div class="viewers">
+        <div class="viewer" id="v-left"><div class="vhead"><select data-side="left"></select><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
+        <div class="viewer ours" id="v-right"><div class="vhead"><span class="vname">GenMap (ours)</span><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
+      </div>
+      <details class="fold" id="depth-fold">
+        <summary>Depth maps and depth error</summary>
+        <div class="controls">
+          <div class="thumbs-strip left" id="depth-view"></div>
+          <span class="cbar" id="depth-bar"></span>
+          <span class="cbar" id="depth-err-bar"></span>
+        </div>
+        <div class="dtiles three" id="depth-grid"></div>
+      </details>
+    </section>
+
+    <section id="wild">
+      <h3 class="sub">In-the-wild results</h3>
+      <p class="lead">We show additional in-the-wild results reconstructed by GenMap.</p>
+      <div class="scenebar" id="wild-bar">
+        <div class="thumbs-strip" id="wild-thumbs"></div>
+        <button class="btn" id="wild-reset">Reset view</button>
+      </div>
+      <div class="inputs colored" id="wild-inputs"></div>
+      <div class="viewer wide" id="v-wild"><div class="vhead"><span class="vname"></span><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
+    </section>
   </section>
 
   <!-- ===================================================== scaling -->
   <section id="scaling">
-    <div class="sec-head"><span class="no">04</span><h2>Scaling the pretrained backbone</h2></div>
-    <p class="lead">Every backbone is trained with the same data (ScanNet++ v2), loss and schedule, and evaluated on the
-      same 4,000 two-view validation sets.</p>
+    <h2 class="sec-head">Scaling the pretrained backbone</h2>
+    <p class="lead"><strong>Video diffusion backbones gain more accuracy with scale than DINO.</strong> Our 14B model
+      leads on all pose and geometry metrics. All backbones were trained on ScanNet++ v2 with the same loss and
+      schedule and evaluated on 4,000 shared validation pairs.</p>
     <div class="controls">
       <div class="group"><span class="lab">Pose</span><div class="seg" id="scal-pose"></div></div>
       <div class="group"><span class="lab">Geometry</span><div class="seg" id="scal-geo"></div></div>
@@ -150,23 +216,25 @@
       <div class="tablewrap"><table id="tab-backbones"></table></div>
     </details>
 
-    <h3 class="sub">Convergence</h3>
-    <p class="lead">Validation accuracy over training, for the largest DINO backbone and the two largest video
-      diffusion backbones.</p>
+    <h3 class="sub" id="convergence">Convergence</h3>
+    <p class="lead"><strong>Wan 14B converges faster than DINOv3 7B.</strong> We track validation accuracy over
+      training for the largest DINO backbone and the two largest video diffusion backbones.</p>
     <div class="slegend" id="conv-legend"></div>
     <div class="cgrid two" id="conv-charts"></div>
     <div class="center-row"><button class="btn" id="conv-replay">↻ Replay</button></div>
 
-    <h3 class="sub">Compute</h3>
-    <p class="lead">Pointmap error against training compute (backbone FLOPs) for the same three backbones, one point per evaluated checkpoint.
-      Dashed: the released MapAnything models, trained on more data.</p>
+    <h3 class="sub" id="compute">Compute</h3>
+    <p class="lead"><strong>Wan 14B retains its advantage at comparable compute budgets.</strong> We plot pointmap error
+      against training compute (backbone FLOPs) for the same three backbones, with one point per evaluated checkpoint.
+      <br><span class="note">(Dashed lines show the released MapAnything models trained on more data.)</span></p>
     <div class="cgrid one" id="compute-chart"></div>
   </section>
 
   <!-- ===================================================== tables -->
   <section id="tables">
-    <div class="sec-head"><span class="no">05</span><h2>Benchmark results</h2></div>
-    <p class="lead">MapAnything's benchmark. GenMap is trained on the six datasets of MapAnything (Apache).</p>
+    <h2 class="sec-head">Benchmark results</h2>
+    <p class="lead">On MapAnything’s benchmark, <strong>GenMap achieves the best average pointmap accuracy</strong>
+      with both two and four input views. We trained GenMap on the same six datasets as MapAnything (Apache).</p>
     <div class="controls">
       <div class="group"><span class="lab">Views</span><div class="seg" id="tab-nv"><button data-v="2" class="on">2 views</button><button data-v="4">4 views</button></div></div>
       <div class="group"><span class="lab">Dataset</span><div class="seg" id="tab-ds"><button data-v="Average" class="on">Average</button><button data-v="snpp">ScanNet++ v2</button><button data-v="tav2">TartanAirV2-WB</button><button data-v="eth3d">ETH3D</button></div></div>
@@ -176,97 +244,117 @@
     <p class="note" style="margin-top:8px">#Data: training datasets listed by each method (VGGT-Ω also uses internal and pseudo-labeled web data).</p>
   </section>
 
-  <!-- ===================================================== VAE decoding -->
-  <section id="vae">
-    <div class="sec-head"><span class="no">06</span><h2>Direct geometric decoding or VAE decoding?</h2></div>
-    <p class="lead">A video diffusion model normally outputs VAE latents, which the VAE decoder turns into pixels. Models
-      that reuse a video diffusion model for geometry, such as GenCeption, keep this path for depth. We tried it on our
-      1.3B model. The two models below share the backbone, data and training schedule. They differ only in how depth
-      leaves the transformer. The VAE was trained to reproduce natural images, where a slightly soft edge costs little.
-      Decoded through it, depth is blurred at object outlines.</p>
-    <div class="thumbs-strip" id="vae-pairs"></div>
-    <div class="cmp" id="vae-cmp">
-      <div class="cmp-side">
-        <div class="lab">Input views</div>
-        <div class="thumbs-strip left views" id="vae-view"></div>
-        <div class="lab">Ground truth</div>
-        <img class="gt" id="vae-gt" alt="Ground-truth depth">
-        <div class="seg small" id="vae-mode"><button data-v="depth" class="on">Depth</button><button data-v="err">Error</button></div>
-        <span class="cbar" id="vae-bar"></span>
+  <!-- ===================================================== design choices -->
+  <section id="design-choices">
+    <h2 class="sec-head">Design choices</h2>
+
+    <section id="vae">
+      <h3 class="sub">Direct geometric decoding or VAE decoding?</h3>
+      <p class="lead"><strong>Direct geometric decoding produces sharper object boundaries and lower depth error.</strong>
+        We compare our DPT-style depth decoder with the VAE-based approach used in GenCeption. Both variants use the
+        same 1.3B backbone, training data, and schedule.</p>
+      <div class="thumbs-strip" id="vae-pairs"></div>
+      <div class="cmp" id="vae-cmp">
+        <div class="cmp-side">
+          <div class="lab">Input views</div>
+          <div class="thumbs-strip left views" id="vae-view"></div>
+          <div class="lab">Ground truth</div>
+          <img class="gt" id="vae-gt" alt="Ground-truth depth">
+          <div class="seg small" id="vae-mode"><button data-v="depth" class="on">Depth</button><button data-v="err">Error</button></div>
+          <span class="cbar" id="vae-bar"></span>
+        </div>
+        <div class="cmp-main">
+          <div class="swipe" id="vae-swipe"></div>
+          <div class="scores" id="vae-scores"></div>
+        </div>
       </div>
-      <div class="cmp-main">
-        <div class="swipe" id="vae-swipe"></div>
-        <div class="scores" id="vae-scores"></div>
+      <details class="fold" id="vae-fold">
+        <summary>3D point clouds</summary>
+        <div class="viewers">
+          <div class="viewer" id="vae-v0"><div class="vhead"><span>VAE depth decoding</span><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
+          <div class="viewer ours" id="vae-v1"><div class="vhead"><span>Direct geometric decoding (ours)</span><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
+        </div>
+      </details>
+      <div class="tablewrap"><table id="tab-vae"></table></div>
+    </section>
+
+    <section id="generation">
+      <h3 class="sub">Regression or generation?</h3>
+      <p class="lead">Our generative 1.3B ablation keeps the backbone, heads and loss, but generates depth and cameras from
+        noise via flow matching. Over its 10 sampling steps the depth gets sharper but not more accurate, and more steps
+        make the results worse (table).</p>
+      <div class="thumbs-strip" id="gen-pairs"></div>
+      <div class="cmp" id="gen-cmp">
+        <div class="cmp-side">
+          <div class="lab">Input views</div>
+          <div class="thumbs-strip left views" id="gen-view"></div>
+          <div class="lab">Ground truth</div>
+          <img class="gt" id="gen-gt" alt="Ground-truth depth">
+        </div>
+        <div class="cmp-main">
+          <div class="swipe" id="gen-swipe"></div>
+          <div class="stepbar">
+            <button class="btn" id="gen-play" aria-label="Play or pause">❚❚ Pause</button>
+            <input type="range" id="gen-step" min="0" max="9" step="1" value="9" aria-label="Sampling step">
+            <span class="tval" id="gen-tval"></span>
+          </div>
+          <div class="scores" id="gen-scores"></div>
+        </div>
       </div>
-    </div>
-    <details class="fold" id="vae-fold">
-      <summary>3D point clouds</summary>
-      <div class="viewers">
-        <div class="viewer" id="vae-v0"><div class="vhead"><span>VAE depth decoding</span><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
-        <div class="viewer ours" id="vae-v1"><div class="vhead"><span>Direct geometric decoding (ours)</span><span class="stats"></span></div><canvas></canvas><div class="loading">Loading…</div></div>
+      <details class="fold" id="gen-fold">
+        <summary>3D point clouds</summary>
+        <div class="viewers">
+          <div class="viewer ours" id="v-gen"><div class="vhead"><span id="gen-3dlab">Generative estimate</span></div><canvas></canvas><div class="loading">Loading…</div></div>
+          <div class="viewer" id="v-gref"><div class="vhead"><span>Regression (one pass)</span></div><canvas></canvas><div class="loading">Loading…</div></div>
+        </div>
+      </details>
+      <div class="tablewrap"><table id="tab-gen"></table></div>
+    </section>
+
+    <section id="tokens">
+      <h3 class="sub">Tokens matter as much as parameters</h3>
+      <p class="lead">The VAE of Wan2.2-TI2V-5B downsamples images 16× instead of 8×. With its pretrained 2×2 patches, a
+        512×288 view becomes 144 tokens, four times fewer than with Wan2.1, and the 5B model falls behind the 1.3B one.
+        Upsampling each image 2× before the VAE gives 576 tokens per view again, with the same weights.</p>
+      <div class="tokpair" id="tokviz">
+        <figure class="tok-img" data-n="144">
+          <div class="tok-frame">
+            <img src="img/tokens_view.jpg" alt="The view as 144 tokens, a 16×9 grid" width="1024" height="576">
+            <svg viewBox="0 0 512 288" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+          <figcaption><b>144 tokens</b> · Wan2.2 VAE (16×)</figcaption>
+        </figure>
+        <figure class="tok-img" data-n="576">
+          <div class="tok-frame">
+            <img src="img/tokens_view.jpg" alt="The view as 576 tokens, a 32×18 grid" width="1024" height="576">
+            <svg viewBox="0 0 512 288" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+          <figcaption><b>576 tokens</b> · Wan2.1 VAE (8×)</figcaption>
+        </figure>
       </div>
-    </details>
-    <div class="tablewrap"><table id="tab-vae"></table></div>
+      <div class="tablewrap"><table id="tab-tok"></table></div>
+    </section>
   </section>
 
-  <!-- ===================================================== generation -->
-  <section id="generation">
-    <div class="sec-head"><span class="no">07</span><h2>Regression or generation?</h2></div>
-    <p class="lead">Our generative 1.3B ablation keeps the backbone, heads and loss, but generates depth and cameras from
-      noise via flow matching. Over its 10 sampling steps the depth gets sharper but not more accurate, and more steps
-      make the results worse (table).</p>
-    <div class="thumbs-strip" id="gen-pairs"></div>
-    <div class="cmp" id="gen-cmp">
-      <div class="cmp-side">
-        <div class="lab">Input views</div>
-        <div class="thumbs-strip left views" id="gen-view"></div>
-        <div class="lab">Ground truth</div>
-        <img class="gt" id="gen-gt" alt="Ground-truth depth">
-      </div>
-      <div class="cmp-main">
-        <div class="swipe" id="gen-swipe"></div>
-        <div class="stepbar">
-          <button class="btn" id="gen-play" aria-label="Play or pause">❚❚ Pause</button>
-          <input type="range" id="gen-step" min="0" max="9" step="1" value="9" aria-label="Sampling step">
-          <span class="tval" id="gen-tval"></span>
-        </div>
-        <div class="scores" id="gen-scores"></div>
-      </div>
-    </div>
-    <details class="fold" id="gen-fold">
-      <summary>3D point clouds</summary>
-      <div class="viewers">
-        <div class="viewer ours" id="v-gen"><div class="vhead"><span id="gen-3dlab">Generative estimate</span></div><canvas></canvas><div class="loading">Loading…</div></div>
-        <div class="viewer" id="v-gref"><div class="vhead"><span>Regression (one pass)</span></div><canvas></canvas><div class="loading">Loading…</div></div>
-      </div>
-    </details>
-    <div class="tablewrap"><table id="tab-gen"></table></div>
-  </section>
+  <p id="acknowledgments"><strong>Acknowledgments:</strong> We thank Prof. Shubham Tulsiani for his insightful
+    discussions and perspectives. We also thank Nikhil Keetha, Yuchen Zhang, and other members of Deva’s lab at CMU
+    for their valuable feedback and suggestions.</p>
 
-  <!-- ===================================================== tokens per view -->
-  <section id="tokens">
-    <div class="sec-head"><span class="no">08</span><h2>Tokens matter as much as parameters</h2></div>
-    <p class="lead">The VAE of Wan2.2-TI2V-5B downsamples images 16× instead of 8×. With its pretrained 2×2 patches, a
-      512×288 view becomes 144 tokens, four times fewer than with Wan2.1, and the 5B model falls behind the 1.3B one.
-      Upsampling each image 2× before the VAE gives 576 tokens per view again, with the same weights.</p>
-    <div class="tokpair" id="tokviz">
-      <figure class="tok-img" data-n="144">
-        <div class="tok-frame">
-          <img src="img/tokens_view.jpg" alt="The view as 144 tokens, a 16×9 grid" width="1024" height="576">
-          <svg viewBox="0 0 512 288" preserveAspectRatio="none" aria-hidden="true"></svg>
-        </div>
-        <figcaption><b>144 tokens</b> · Wan2.2 VAE (16×)</figcaption>
-      </figure>
-      <figure class="tok-img" data-n="576">
-        <div class="tok-frame">
-          <img src="img/tokens_view.jpg" alt="The view as 576 tokens, a 32×18 grid" width="1024" height="576">
-          <svg viewBox="0 0 512 288" preserveAspectRatio="none" aria-hidden="true"></svg>
-        </div>
-        <figcaption><b>576 tokens</b> · Wan2.1 VAE (8×)</figcaption>
-      </figure>
+  <div id="citation" role="region" aria-labelledby="citation-heading">
+    <h2 id="citation-heading">BibTeX</h2>
+    <div class="citation-box">
+      <button type="button" class="btn" id="copy-bibtex" aria-live="polite">Copy</button>
+      <pre><code id="bibtex">@misc{wu2026genmap,
+  title         = {{GenMap}: Scaling Feed-Forward {3D} Reconstruction with Video Generative Priors},
+  author        = {Wu, Qi and Khurana, Tarasha and Ramanan, Deva and Vuong, Khiem},
+  year          = {2026},
+<!--  eprint        = {},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+-->  url           = {https://gen-map.github.io/}
+}</code></pre>
     </div>
-    <div class="tablewrap"><table id="tab-tok"></table></div>
-  </section>
+  </div>
 
 </div>
 </main>

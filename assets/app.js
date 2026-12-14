@@ -13,6 +13,77 @@
     io.observe(node);
   };
 
+  // ---------- page contents ----------
+  function initContents() {
+    const nav = $(".contents"), toggle = $(".contents-toggle", nav);
+    const links = $$("#section-links a", nav);
+    const targets = links.map(link => document.getElementById(link.hash.slice(1)));
+    let active = links[0];
+    function highlight() {
+      // A group heading and its first subsection can both be visible.
+      const line = toggle.offsetHeight + 84;
+      let i = targets.length - 1;
+      if (scrollY + innerHeight < document.documentElement.scrollHeight - 2) {
+        while (i > 0 && targets[i].getBoundingClientRect().top > line) i--;
+      } else if (location.hash === "#acknowledgments" && $("#acknowledgments").getBoundingClientRect().top >= toggle.offsetHeight) {
+        i = targets.indexOf($("#acknowledgments"));
+      }
+      const current = links[i];
+      const group = current.parentElement;
+      const visible = group.hidden ? $("a", group.previousElementSibling) : current;
+      if (visible === active && $("span", toggle).textContent === current.textContent) return;
+      active.removeAttribute("aria-current");
+      active = visible;
+      active.setAttribute("aria-current", "location");
+      $("span", toggle).textContent = current.textContent;
+    }
+    $$(".contents-row button", nav).forEach(button => {
+      const group = document.getElementById(button.getAttribute("aria-controls"));
+      button.onclick = () => {
+        group.hidden = !group.hidden;
+        button.setAttribute("aria-expanded", String(!group.hidden));
+        highlight();
+      };
+    });
+    const close = () => toggle.setAttribute("aria-expanded", "false");
+    toggle.onclick = () => toggle.setAttribute("aria-expanded", toggle.getAttribute("aria-expanded") !== "true");
+    nav.addEventListener("click", e => { if (e.target.closest("a")) close(); });
+    nav.addEventListener("keydown", e => {
+      if (e.key === "Escape" && toggle.getAttribute("aria-expanded") === "true") {
+        close();
+        toggle.focus();
+      }
+    });
+    const closeOutside = e => { if (!nav.contains(e.target)) close(); };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    window.addEventListener("scroll", highlight, { passive: true });
+    window.addEventListener("hashchange", highlight);
+    window.addEventListener("resize", highlight);
+    window.addEventListener("load", highlight);
+    highlight();
+  }
+
+  function initCitation() {
+    const button = $("#copy-bibtex"), code = $("#bibtex");
+    let timer;
+    button.onclick = async () => {
+      clearTimeout(timer);
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        button.textContent = "Copied!";
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = "Selected";
+      }
+      timer = setTimeout(() => { button.textContent = "Copy"; }, 2000);
+    };
+  }
+
   // ---------- data loading through <script> tags (works from file://) ----------
   const pending = {};
   function loadData(key, src) {
@@ -343,7 +414,7 @@
     draw(); resizers.push(draw);
   }
 
-  // ---------- convergence (04): DINOv3 7B first, then the two video models, drawn over time ----------
+  // ---------- convergence (03): DINOv3 7B first, then the two video models, drawn over time ----------
   function initConvergence() {
     const box = $("#conv-charts"), C = window.GM_CURVES; if (!box || !C) return;
     const ST = { v3_7b: { col: "#2f66b3", mk: "square" }, wan5: { col: "#e58a9c", mk: "circle" }, wan14: { col: "#cf465e", mk: "circle" } };
@@ -379,7 +450,7 @@
     $("#conv-replay").onclick = play;
   }
 
-  // ---------- compute (04): pointmap error against training compute ----------
+  // ---------- compute (03): pointmap error against training compute ----------
   function initCompute() {
     const box = $("#compute-chart"), C = window.GM_CURVES; if (!box || !C) return;
     const ST = { wan5: "#e58a9c", wan14: "#cf465e", v3_7b: "#2f66b3" };
@@ -412,7 +483,7 @@
     const shared = new GM.PointViewer(document.createElement("canvas"), null, { shared: true });
     if (!shared.gl) return;
     const N = items.length, track = $(".ctrack", box), H = Math.floor(N / 2);
-    let active = Math.min(1, N - 1);     // opens on the paper's teaser scenes, the ETH3D courtyard in the middle
+    let active = 0;
     const slides = items.map((it, n) => {
       const fig = el("figure", { className: "slide" }), canvas = el("canvas");
       const th = el("div", { className: "thumbs" });
@@ -422,7 +493,7 @@
       track.appendChild(fig);
       return { it, fig, canvas, d: null, scene: null, loading: false, phase: n * 1.7 };
     });
-    const thumbs = thumbStrip($("#gallery-thumbs"), items.map((it, n) => ({ id: n, src: `img/${it.dir}/${it.id}_in0.webp`, title: `Scene ${n + 1}` })), (n) => go(n));
+    const thumbs = thumbStrip($("#gallery-thumbs"), items.map((it, n) => ({ id: n, src: `img/${it.dir}/${it.id}_in0.webp`, title: it.title || `Scene ${n + 1}` })), (n) => go(n));
     async function load(s) {
       s.loading = true;
       const key = (s.it.dir === "loops" ? "loop/" : "gal/") + s.it.id;
@@ -431,8 +502,12 @@
       const grid = GM.decodeGrid({ views: d.views, rgb: d.rgb }, d.q), m = GM.decodeMesh({ b64: d.b64, quad: d.quad }, grid);
       const size = FRUSTUM * d.ext, rays = d.rays.map(capCorners), orbit = new GM.OrbitState();
       orbit.setHome(d.cam.target, d.cam.eye, d.cam.up);
+      orbit.dist *= s.it.distanceScale ?? 1;
+      // Match the in-the-wild viewer's mesh-only rendering for Smith Hall.
+      const surface = { pos: m.pos, col: m.rgb, idx: m.idx };
+      if (!s.it.meshOnly) surface.pts = m.pts;
       s.scene = { orbit, fov: d.cam.fov, clip: d.cam.clip || null, base: orbit.yaw,
-        layers: shared.prepare([{ pos: m.pos, col: m.rgb, idx: m.idx, pts: m.pts }, { ...GM.imagePlanes(d.poses, size, rays, grid, 3), noClip: true },
+        layers: shared.prepare([surface, { ...GM.imagePlanes(d.poses, size, rays, grid, 3), noClip: true },
           { ...GM.frustums(d.poses, size, VIEW_RGB, rays), mode: "lines" }]) };
       $(".loading", s.fig).style.display = "none";
     }
@@ -453,15 +528,21 @@
       });
       thumbs.set(active);
     }
-    let timer = null, hover = false;
-    const restart = () => { clearInterval(timer); timer = setInterval(() => { if (!hover && !document.hidden) go(active + 1, true); }, 8000); };
+    let timer = null, hover = false, seen = !window.IntersectionObserver, autoPlay = seen;
+    const restart = () => {
+      clearInterval(timer);
+      if (autoPlay) timer = setInterval(() => { if (!hover && !document.hidden) go(active + 1, true); }, 8000);
+    };
     function go(n, auto) { active = ((n % N) + N) % N; layout(); if (!auto) restart(); }
     $(".carr.prev", box).onclick = () => go(active - 1);
     $(".carr.next", box).onclick = () => go(active + 1);
     box.addEventListener("pointerenter", () => { hover = true; });
     box.addEventListener("pointerleave", () => { hover = false; });
-    let seen = true;
-    if (window.IntersectionObserver) new IntersectionObserver((es) => { seen = es[0].isIntersecting; }).observe(box);
+    if (window.IntersectionObserver) new IntersectionObserver(([entry]) => {
+      seen = entry.isIntersecting;
+      autoPlay = entry.intersectionRatio >= 0.5;
+      restart();
+    }, { threshold: [0, 0.5] }).observe(box);
     layout(); restart();
     // a slow back-and-forth swing of the three slides on screen, about 20 deg each way, at most 30 frames per second
     let last = 0;
@@ -479,7 +560,7 @@
   }
 
   // =====================================================================================
-  // In the wild (03): our 14B model on phone photos and video frames we took (data/wild, build_itw.py: meshes on every
+  // In the wild (02): our 14B model on phone photos and video frames we took (data/wild, build_itw.py: meshes on every
   // 2nd pixel). One interactive viewer in the gallery's format (meshes, frustums with their images); it swings until
   // it is touched.
   // The first scene loads when the section comes into view.
@@ -525,10 +606,16 @@
   // =====================================================================================
   function initMethod() {
     const v = $("#method-video"), box = $("#method-steps"); if (!v || !box) return;
-    const STEPS = [[0, "Per-view VAE encoding"], [2.8, "One pass: DiT + decoders"], [6.2, "Metric 3D reconstruction"]];
+    const STEPS = [
+      [0, "Per-view VAE encoding", "VAE encoding"],
+      [2.8, "One pass: DiT + decoders", "DiT + decoders"],
+      [6.2, "Metric 3D reconstruction", "3D output"]
+    ];
     const replay = $("#method-replay");
-    const bs = STEPS.map(([t, name], i) => {
-      const b = el("button", { className: "mstep", type: "button" }, `<b><span class="k">${i + 1}</span>${name}</b><i class="bar"></i>`);
+    const bs = STEPS.map(([t, name, short]) => {
+      const b = el("button", { className: "mstep", type: "button" },
+        `<span class="full">${name}</span><span class="short">${short}</span><i class="bar"></i>`);
+      b.setAttribute("aria-controls", v.id);
       b.onclick = () => seekTo(t);
       box.appendChild(b);
       return b;
@@ -550,7 +637,12 @@
       let k = 0; while (k < STEPS.length - 1 && t >= STEPS[k + 1][0]) k++;
       bs.forEach((b, i) => {
         const t0 = STEPS[i][0], t1 = i + 1 < STEPS.length ? STEPS[i + 1][0] : dur;
-        b.classList.toggle("on", i === k && !ended); b.classList.toggle("done", i < k || ended);
+        const current = i === k && !ended;
+        if (current !== b.hasAttribute("aria-current")) {
+          if (current) b.setAttribute("aria-current", "step");
+          else b.removeAttribute("aria-current");
+        }
+        b.classList.toggle("done", i < k || ended);
         $(".bar", b).style.width = `${(i < k || ended ? 1 : i > k ? 0 : clamp01((t - t0) / (t1 - t0))) * 100}%`;
       });
       if (!v.paused && !v.ended) raf = requestAnimationFrame(paint);
@@ -692,7 +784,7 @@
   }
 
   // =====================================================================================
-  // VAE decoding vs direct decoding (06): the input views and the ground truth at the side, the two models in a
+  // VAE decoding vs direct decoding (05): the input views and the ground truth at the side, the two models in a
   // swipe comparison, the point clouds in a fold (loaded when it is opened)
   // =====================================================================================
   function initVae() {
@@ -751,7 +843,7 @@
   }
 
   // =====================================================================================
-  // Regression vs generation (07): the generative estimate along its 10-step trajectory and the regression model
+  // Regression vs generation (05): the generative estimate along its 10-step trajectory and the regression model
   // in a swipe comparison; the input views and the ground truth at the side; point clouds in a fold
   // =====================================================================================
   const GEN_PAIRS = ["pair1", "pair2", "pair3", "pair4"];
@@ -884,7 +976,7 @@
   }
 
   // =====================================================================================
-  // Tokens (08): one 512x288 view with its token grid for each row of the table; the rows play in turn while the
+  // Tokens (05): one 512x288 view with its token grid for each row of the table; the rows play in turn while the
   // section is on screen, and a click on a row shows it
   // =====================================================================================
   function initTokens() {
@@ -981,7 +1073,7 @@
   }
 
   // =====================================================================================
-  // Scaling (04): one of the eight metrics of the paper's backbone figure against backbone size, for every backbone
+  // Scaling (03): one of the eight metrics of the paper's backbone figure against backbone size, for every backbone
   // of the study and the FLUX.2 [klein] 4B image-diffusion arm (data/scaling.js). Eases between metrics; hover (or
   // tap) a point for its value.
   // =====================================================================================
@@ -1087,7 +1179,7 @@
   let started = false;
   const start = () => { if (started) return; started = true;
     const run = (f) => { try { f(); } catch (e) { console.error(e); } };
-    [initTeaserCurves, initGallery, initMethod, initScenes, initWild, initScaling, initConvergence, initCompute, initTables, initVae, initGen, initTokens].forEach(run); };
+    [initContents, initCitation, initTeaserCurves, initGallery, initMethod, initScenes, initWild, initScaling, initConvergence, initCompute, initTables, initVae, initGen, initTokens].forEach(run); };
   document.addEventListener("DOMContentLoaded", start);
   if (document.readyState !== "loading") start();
 })();
